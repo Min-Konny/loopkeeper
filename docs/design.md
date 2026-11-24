@@ -9,3 +9,10 @@ At most three repair rounds; no automatic merge, public release or paid API fall
 The base opens from the sidebar and uses the existing game state for the village, next raid, five queue entries, current work, next goal and reserves. The village keeps its separate background and animated elements. In the desktop grid the enemy preview and queue sit to the right of the village and bottom cards. At 1280×720 and 1920×1080 the standard dashboard fits without scrolling. Smaller layouts retain vertical scroll.
 
 The 2026-11-24 visual direction uses dark green surfaces and layered brass edges. Warm highlights emphasize the selected base tab, raid timer and equipment action. [777 HERO screenshots](https://store.steampowered.com/app/5457010/) informed the treatment of metal and light.
+
+## タイトルメニューの見た目
+
+背景の絵と動きは独立した層を維持する。大きな囲いを外して、既存の
+「つづきから」「はじめから」「設定」「実績」を直接配置する。主操作だけ
+木地と真鍮の形で強調し、無効・フォーカス・押下は別々に区別する。
+画像には文字や操作を焼き込まず、既存の翻訳・セーブ情報と操作を維持する。
