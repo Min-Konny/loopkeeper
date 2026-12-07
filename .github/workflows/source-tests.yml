@@ -20,7 +20,14 @@ jobs:
         with:
           node-version: 24
       - name: Run repository tests without secrets
-        run: node --test tests/*.test.mjs
+        run: |
+          shopt -s nullglob
+          test_files=(tests/*.test.mjs tests/*.test.js)
+          if ((${#test_files[@]} == 0)); then
+            echo 'No test files found in tests/ (*.test.mjs or *.test.js)' >&2
+            exit 1
+          fi
+          node --test "${test_files[@]}"
       - name: Exercise secret-free isolated candidate boundary
         run: bash scripts/factory/isolation-smoke.sh
       - name: Check real official CLI initialization without authentication
