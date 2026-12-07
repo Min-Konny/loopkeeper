@@ -1,7 +1,7 @@
 name: Source tests (not independent acceptance)
 on:
   pull_request:
-    branches: [main, codex/graphics-baseline]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,11 +21,13 @@ jobs:
           node-version: 24
       - name: Run repository tests without secrets
         run: |
-          if [[ -f package.json ]]; then
-            npm test
-          else
-            node --test tests/*.test.mjs
+          shopt -s nullglob
+          test_files=(tests/*.test.mjs tests/*.test.js)
+          if ((${#test_files[@]} == 0)); then
+            echo 'No test files found in tests/ (*.test.mjs or *.test.js)' >&2
+            exit 1
           fi
+          node --test "${test_files[@]}"
       - name: Exercise secret-free isolated candidate boundary
         run: bash scripts/factory/isolation-smoke.sh
       - name: Check real official CLI initialization without authentication
