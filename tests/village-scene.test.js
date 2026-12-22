@@ -33,3 +33,51 @@ test('village sprite scene waits for assets, stops while hidden/reduced/disabled
     scene.setActive(true);assert.equal(frames.size,0,'destroyed scenes cannot restart');
   } finally {for(const name of names){if(previous[name]===undefined)delete globalThis[name];else globalThis[name]=previous[name];}}
 });
+
+// Each case loads its own copy of the module, so kept results never leak between tests.
+let copies=0;
+async function sceneBench(run) {
+  const names=['document','Image','matchMedia','IntersectionObserver','requestAnimationFrame','cancelAnimationFrame'];
+  const previous=Object.fromEntries(names.map(name=>[name,globalThis[name]]));
+  const seen={reads:0,masks:[],drawn:[],failRead:false},version={background:'1',atlas:'1',width:8};let images=[];
+  const canvas=()=>{const c={width:0,height:0,setAttribute(){},remove(){},getContext:()=>ctx};
+    const ctx=new Proxy({},{get:(_,k)=>k==='getImageData'?()=>{if(seen.failRead)throw Error('read');seen.reads++;return {data:new Uint8ClampedArray(16).fill(255)};}
+      :k==='putImageData'?()=>seen.masks.push(c):k==='drawImage'?source=>seen.drawn.push(source):/Gradient$/.test(String(k))?()=>({addColorStop(){}}):()=>{},set:()=>true});return c;};
+  class FakeImage {constructor(){images.push(this);}get naturalWidth(){return version.width;}get naturalHeight(){return 8;}
+    get currentSrc(){return this.src+'#'+(this.src.includes('background')?version.background:version.atlas);}}
+  try {
+    Object.assign(globalThis,{document:{hidden:false,createElement:canvas,addEventListener(){},removeEventListener(){}},Image:FakeImage,matchMedia:()=>({matches:true,addEventListener(){},removeEventListener(){}}),
+      IntersectionObserver:class {observe(){}disconnect(){}},requestAnimationFrame:()=>1,cancelAnimationFrame(){}});
+    const {mountVillageScene:mount}=await import('../src/village-scene.js?copy='+(++copies));
+    // One visit: mount, let both images load or fail, leave. Returns what that visit alone did.
+    const visit=async({fail=''}={})=>{images=[];seen.reads=0;seen.masks=[];seen.drawn=[];const host={isConnected:true,dataset:{},append(){}},scene=mount(host);
+      for(const image of images)image.src.includes(fail||' ')?image.onerror(Error('load')):image.onload();
+      await new Promise(resolve=>setImmediate(resolve));scene.destroy();return {loaded:host.dataset.loaded,reads:seen.reads,masks:seen.masks,drawn:seen.drawn};};
+    await run({visit,version,seen});
+  } finally {for(const name of names){if(previous[name]===undefined)delete globalThis[name];else globalThis[name]=previous[name];}}
+}
+const ATLAS_READS=16,WATER_READS=1;
+test('returning to the settlement reuses the image work of the first visit',()=>sceneBench(async({visit})=>{
+  const first=await visit();assert.equal(first.loaded,'true');assert.equal(first.reads,ATLAS_READS+WATER_READS);assert.equal(first.masks.length,1);
+  for(let i=0;i<10;i++){const again=await visit();assert.equal(again.loaded,'true');assert.equal(again.reads,0,'no pixel is read again');assert.equal(again.masks.length,0);
+    assert.ok(again.drawn.includes(first.masks[0]),'the water still uses the prepared mask');}
+}));
+test('a changed image is prepared again and the other result is kept',()=>sceneBench(async({visit,version})=>{
+  const first=await visit();await visit();
+  version.background='2';const water=await visit();assert.equal(water.reads,WATER_READS);assert.notEqual(water.masks[0],first.masks[0]);
+  assert.ok(water.drawn.includes(water.masks[0]));assert.ok(!water.drawn.includes(first.masks[0]),'the old mask is not drawn');
+  version.atlas='2';assert.equal((await visit()).reads,ATLAS_READS);
+  version.width=12;assert.equal((await visit()).reads,ATLAS_READS+WATER_READS,'a different size is a different image');
+  assert.equal((await visit()).reads,0);
+}));
+test('a failed load uses no earlier result and the next visit prepares again',async()=>{
+  for(const fail of ['background','sprites'])await sceneBench(async({visit})=>{
+    const first=await visit();const broken=await visit({fail});assert.equal(broken.loaded,'error');assert.equal(broken.reads,0);assert.ok(!broken.drawn.includes(first.masks[0]),fail);
+    const next=await visit();assert.equal(next.loaded,'true');assert.equal(next.reads,ATLAS_READS+WATER_READS,fail);assert.ok(!next.drawn.includes(first.masks[0]),fail);
+    assert.equal((await visit()).reads,0,fail);
+  });
+});
+test('work that stops half way is not kept',()=>sceneBench(async({visit,seen})=>{
+  seen.failRead=true;assert.equal((await visit()).loaded,'error');
+  seen.failRead=false;const next=await visit();assert.equal(next.loaded,'true');assert.equal(next.reads,ATLAS_READS+WATER_READS);assert.equal((await visit()).reads,0);
+}));
