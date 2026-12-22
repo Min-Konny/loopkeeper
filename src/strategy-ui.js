@@ -56,6 +56,8 @@ export function chapterPresentation(s) {
   setTextIfChanged(subtitle, s.run.endless?.active ? '砦を育て、ひとつ先の襲撃へ。' : ['まだ、火は灯っている。','葉の間から、灯りがこぼれる。','霧の向こうに、次の敵が待つ。','赤い岩肌に、槌音が響く。','青い結晶が、夜道を照らす。','長い影が、砦へと伸びる。','あと少し。夜明けは近い。'][chapter]);
 }
 let cache = {key:'',value:null};
+// A market trade changes stock without moving time, so the next paint must not reuse the forecast.
+export function dropQueueForecast() {cache = {key:'',value:null};}
 export function queueForecast(s) {
   if (s.version !== 2 || !s.run.queue.length || s.run.status !== 'preparing') return null;
   // Reuse within a 3-second window. Simulate a copy only up to the next raid,

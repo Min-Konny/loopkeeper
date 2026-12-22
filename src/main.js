@@ -88,7 +88,7 @@ import { prepareMaterialPriority, commitMaterialPriority, materialPriorityMarkup
 import { startEndless } from './engine.js?v=0.6.140';
 import { augmentStatusMarkup } from './augments-ui.js?v=0.6.140';
 import { getActionYields } from './engine.js?v=0.6.140';
-import { reportMarkup, enemyRoadmap, challengesMarkup, chapterPresentation, queueTimingMarkup, conditionalMarkup, updateConditionDraft, conditionalRequest, conditionLabel } from './strategy-ui.js?v=0.6.140';
+import { reportMarkup, enemyRoadmap, challengesMarkup, chapterPresentation, queueTimingMarkup, dropQueueForecast, conditionalMarkup, updateConditionDraft, conditionalRequest, conditionLabel } from './strategy-ui.js?v=0.6.140';
 import { enqueueConditional } from './engine.js?v=0.6.140';
 import { tradeResource } from "./engine.js?v=0.6.140";
 import { changelogMarkup } from "./changelog.js?v=0.6.140";
@@ -1643,6 +1643,7 @@ document.addEventListener("click", (event) => {
   if(button.dataset.merchantTrade){const r=editStoredMerchant(localStorage,state,{id:button.dataset.merchantTrade,side:marketSide,count:marketCount,visit:Number(button.dataset.merchantVisit)},{isOwner:()=>session.owned});if(r.ok){state=r.state;refreshCatalog();toast(uiText('market.traded',{count:r.count}));}else toast(r.reason);render();return;}
   if (button.dataset.tradeResource) {
     const result = tradeResource(state, button.dataset.tradeResource, marketSide, marketCount);
+    if(result.ok)dropQueueForecast();
     toast(result.ok ? uiText(marketSide==='sell'?'market.sold':'market.bought',{count:result.count}) : tradeReason(state,button.dataset.tradeResource,marketSide,marketCount,result));
     saveGame();
   }
