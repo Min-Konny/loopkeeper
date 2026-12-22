@@ -5,8 +5,9 @@ import path from 'node:path';
 
 const key=shot=>`${shot.screen}-${shot.state}-${shot.width}x${shot.height}`;
 // The title does not depend on the save, so capture.mjs takes it for the first state only.
-export function expectedShots({screens,states,sizes}) {
-  const shots=[];
+// Entering the game always gives an "entry" shot, whether or not the settings name it.
+export function expectedShots({screens:asked,states,sizes}) {
+  const shots=[],screens=asked.some(s=>s!=='title')&&!asked.includes('entry')?['entry',...asked]:asked;
   for(const state of states)for(const [width,height] of sizes)for(const screen of screens)
     if(screen!=='title'||state===states[0])shots.push({screen,state,width,height});
   const keys=shots.map(key);
@@ -14,6 +15,7 @@ export function expectedShots({screens,states,sizes}) {
   return shots.map((shot,i)=>({...shot,name:keys[i]}));
 }
 const isPng=file=>{try{const head=fs.readFileSync(file).subarray(0,24);return head.length===24&&head.readUInt32BE(0)===0x89504e47;}catch{return false;}};
+const tabName=tab=>typeof tab==='string'&&/^[a-z0-9_-]{1,40}$/i.test(tab)?tab:'unknown';
 const same=(a,b)=>a.state===b.state&&a.width===b.width&&a.height===b.height;
 
 export function readReport(dir) {
@@ -24,7 +26,7 @@ function sideState(dir,report,shot) {
   const records=report.shots.filter(r=>r&&typeof r==='object'&&same(r,shot)),mine=records.filter(r=>r.screen===shot.screen);
   if(mine.length>1)return {problem:'recorded more than once'};
   if(mine[0]?.skipped)return {skipped:String(mine[0].skipped)};
-  if(mine[0]?.file===shot.name+'.png')return isPng(path.join(dir,shot.name+'.png'))?{}:{problem:'recorded but the PNG is missing'};
+  if(mine[0]?.file===shot.name+'.png')return isPng(path.join(dir,shot.name+'.png'))?{tab:tabName(mine[0].tab)}:{problem:'recorded but the PNG is missing'};
   // A failure stops the rest of that state and size, so it is recorded without a screen name.
   const failed=records.find(r=>r.failed);
   return {problem:failed?'capture failed: '+String(failed.failed):'not recorded'};
@@ -34,15 +36,17 @@ export function pairShots(beforeDir,afterDir) {
   if(!source)throw Error('Neither capture left a report');
   const settings=r=>JSON.stringify([r.screens,r.states,r.sizes]);
   if(before&&after&&settings(before)!==settings(after))throw Error('The two captures used different settings');
-  const complete=[],skipped=[],missing=[];
+  const complete=[],skipped=[],missing=[],entryTabs={};
   for(const shot of expectedShots(source)) {
     const a=sideState(beforeDir,before,shot),b=sideState(afterDir,after,shot);
     // Only a shot that neither side has is a skip. A one-sided gap is an incomplete comparison.
     if(a.skipped&&b.skipped)skipped.push({name:shot.name,reason:b.skipped});
     else {
       const gaps=[['before',a],['after',b]].map(([side,s])=>({side,reason:s.problem||(s.skipped&&'skipped: '+s.skipped)})).filter(g=>g.reason);
-      if(gaps.length)missing.push({name:shot.name,gaps});else complete.push(shot.name);
+      if(gaps.length){missing.push({name:shot.name,gaps});continue;}
+      complete.push(shot.name);
+      if(shot.screen==='entry')entryTabs[shot.name]={before:a.tab,after:b.tab};
     }
   }
-  return {expected:complete.length+skipped.length+missing.length,complete,skipped,missing};
+  return {expected:complete.length+skipped.length+missing.length,complete,skipped,missing,entryTabs};
 }

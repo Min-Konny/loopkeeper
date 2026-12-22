@@ -6,6 +6,10 @@
 //   node scripts/screenshots/capture.mjs --root <checkout> --out <dir> [--label <text>]
 //        [--screens title,home,gather,craft] [--states fresh,busy] [--sizes 1280x720,1920x1080,390x844]
 //
+// "entry" is the screen a player lands on after the title, before any tab is touched. It is always
+// taken with the in-game screens, and the report names the tab that was open. Every other name,
+// "home" included, is a tab that is opened on purpose.
+//
 // Needs Playwright. Set PLAYWRIGHT_MODULE to its index.mjs and CHROME_PATH to a browser when they
 // are not installed beside this script. Reporting only: a failed shot is listed, not thrown.
 import http from 'node:http';
@@ -66,16 +70,18 @@ for(const state of states) for(const [width,height] of sizes) {
   const page=await context.newPage(),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   if(saves[state])await page.addInitScript(save=>{if(!localStorage.getItem('__seeded')){for(const [k,v] of Object.entries(save))localStorage.setItem(k,v);localStorage.setItem('__seeded','1');}},saves[state]);
-  const shot=async screen=>{const file=`${screen}-${state}-${width}x${height}.png`;await page.screenshot({path:path.join(out,file)});
+  const shot=async (screen,extra={})=>{const file=`${screen}-${state}-${width}x${height}.png`;await page.screenshot({path:path.join(out,file)});
     const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
-    report.push({file,screen,state,width,height,horizontalOverflow:Math.max(0,overflow),errors:[...errors]});};
+    report.push({file,screen,state,width,height,horizontalOverflow:Math.max(0,overflow),errors:[...errors],...extra});};
   try {
     await page.goto(origin+'/index.html');await page.waitForSelector('#title-screen nav button',{timeout:20000});await page.waitForTimeout(600);
     if(screens.includes('title')&&state===states[0])await shot('title');
     if(screens.some(s=>s!=='title')) {
       await page.click(saves[state]?'[data-title-action="continue"]':'[data-title-action="new"]');
       await page.waitForSelector('#navigation .nav-item',{timeout:20000});await page.waitForTimeout(2500);
-      for(const screen of screens.filter(s=>s!=='title')) {
+      const open=page.locator('#navigation [data-tab].selected');
+      await shot('entry',{tab:await open.count()?await open.first().getAttribute('data-tab'):''});
+      for(const screen of screens.filter(s=>s!=='title'&&s!=='entry')) {
         const tab=page.locator(`#navigation [data-tab="${screen}"]`);
         if(!await tab.count()){report.push({screen,state,width,height,skipped:'no such tab in this checkout or state'});continue;}
         // Narrow layouts keep navigation in a menu; selecting through the DOM works at every width.
