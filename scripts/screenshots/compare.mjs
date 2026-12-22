@@ -11,12 +11,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {pairShots} from './pairs.mjs';
 
 const args=Object.fromEntries(process.argv.slice(2).join(' ').split(/\s*--/).filter(Boolean).map(a=>{const [k,...v]=a.trim().split(/\s+/);return [k,v.join(' ')||'1'];}));
 const before=path.resolve(args.before),after=path.resolve(args.after),out=path.resolve(args.out||'comparison');
 const targets=args.targets?path.resolve(args.targets):null;
 const targetFor=name=>{if(!targets)return null;const file=path.join(targets,name.split('-')[0]+'.png');return fs.existsSync(file)?file:null;};
-const names=fs.readdirSync(after).filter(name=>/^[\w-]+\.png$/.test(name)&&fs.existsSync(path.join(before,name))).sort();
+// Sheets from an earlier run must not fill a gap in this one.
+let earlier=[];try{earlier=JSON.parse(fs.readFileSync(path.join(out,'comparison.json'),'utf8')).sheets.map(s=>s.file);}catch{}
+for(const file of earlier)if(/^[a-z0-9-]+\.jpg$/.test(file))fs.rmSync(path.join(out,file),{force:true});
+fs.rmSync(path.join(out,'comparison.json'),{force:true});
+const pairs=pairShots(before,after),names=pairs.complete.map(name=>name+'.png').sort();
+for(const m of pairs.missing)for(const gap of m.gaps)console.log(`${m.name} MISSING ${gap.side}: ${gap.reason}`);
+for(const s of pairs.skipped)console.log(`${s.name} skipped: ${s.reason}`);
+if(!names.length)throw Error('No complete comparison: every shot is missing or skipped');
 const data=file=>'data:image/png;base64,'+fs.readFileSync(file).toString('base64');
 const escape=text=>String(text).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const playwright=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
@@ -37,4 +45,4 @@ for(const name of names) {
   made.push({file,same,target:Boolean(target)});console.log(file,same?'identical':'changed',target?'with target':'');
 }
 await browser.close();
-fs.writeFileSync(path.join(out,'comparison.json'),JSON.stringify({before:args['before-label']||'',after:args['after-label']||'',sheets:made},null,1));
+fs.writeFileSync(path.join(out,'comparison.json'),JSON.stringify({before:args['before-label']||'',after:args['after-label']||'',expected:pairs.expected,sheets:made,skipped:pairs.skipped,missing:pairs.missing},null,1));

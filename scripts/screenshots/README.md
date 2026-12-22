@@ -8,7 +8,10 @@ images) can accept or reject the look against the exact commit.
   (`fresh`, and `busy` = an active job, five reservations and large stock), and saves PNG files plus
   `report.json` (horizontal overflow and page errors per shot). It uses a fresh browser profile and never
   touches a player's save.
-- `compare.mjs` turns two capture folders into "before | after" JPEG sheets.
+- `compare.mjs` turns two capture folders into "before | after" JPEG sheets. `pairs.mjs` works out which shots
+  were expected and accepts only those both captures recorded and saved. Every other shot is listed in
+  `comparison.json` with the side and the reason, and counted as failed. A shot counts as skipped only when
+  neither side has that tab. With no complete comparison the command fails.
 - `validate-artifact.cjs` is the gate the publishing job applies to the untrusted capture output.
 
 Locally:

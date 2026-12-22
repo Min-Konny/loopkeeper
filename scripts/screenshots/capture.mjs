@@ -20,6 +20,9 @@ const screens=list(args.screens,'title,home,gather'),states=list(args.states,'fr
 const sizes=list(args.sizes,'1280x720,1920x1080,390x844').map(s=>s.split('x').map(Number));
 const TYPES={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.woff':'font/woff','.ttf':'font/ttf','.mp3':'audio/mpeg','.wav':'audio/wav'};
 
+// A run that stops early must not leave an older report that looks like its own result.
+fs.rmSync(path.join(out,'report.json'),{force:true});
+
 function serve() {
   const server=http.createServer((request,response)=>{
     const file=path.join(root,decodeURIComponent(new URL(request.url,'http://x').pathname));
