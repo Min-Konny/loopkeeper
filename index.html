@@ -7,7 +7,7 @@
     <meta data-boot-copy="boot.description" name="description" content="採り、鍛え、襲撃に備える。失った命の経験を次へつなぐ、資源管理ローグライト。" />
     <title>LoopKeeper: Idle Defense</title>
     <link rel="icon" href="./assets/mark.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./src/styles.css?v=0.6.140" />
+    <link rel="stylesheet" href="./src/styles.css?v=0.6.140-font1" />
     <link rel="stylesheet" href="./src/augments.css?v=0.6.140" />
     <link rel="stylesheet" href="./src/battle.css?v=0.6.140" />
     <link rel="stylesheet" href="./src/motion.css?v=0.6.140" />
@@ -51,7 +51,7 @@
       const bootText=key=>bootCatalog[key]?.[bootLocale==='ko'?3:bootLocale==='zh-CN'?2:bootLocale==='en'?1:0]??key;
       document.documentElement.lang=bootLocale;
       for(const node of document.querySelectorAll('[data-boot-copy]')){const value=bootText(node.dataset.bootCopy);if(node.tagName==='META')node.content=value;else node.textContent=value;}
-      const entry = "./src/title-screen.js?v=0.6.140-ux226";
+      const entry = "./src/title-screen.js?v=0.6.140-ux226-webp1";
       const version = new URL(entry, location.href).searchParams.get("v");
       const url = new URL(location.href);
       if (url.searchParams.has("v") && url.searchParams.get("v") !== version) {

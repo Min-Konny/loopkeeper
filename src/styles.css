@@ -1,5 +1,5 @@
-@font-face { font-family: "Zen Maru Gothic"; src: url("../assets/fonts/ZenMaruGothic-Regular.ttf") format("truetype"); font-weight: 400 500; font-display: swap; }
-@font-face { font-family: "Zen Maru Gothic"; src: url("../assets/fonts/ZenMaruGothic-Bold.ttf") format("truetype"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "Zen Maru Gothic"; src: url("../assets/fonts/ZenMaruGothic-Regular.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: "Zen Maru Gothic"; src: url("../assets/fonts/ZenMaruGothic-Bold.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
 :root {
   font-family: "Zen Maru Gothic", "Meiryo", "Hiragino Maru Gothic ProN", "Yu Gothic UI", system-ui, sans-serif;
   color: #dbe0d7;
