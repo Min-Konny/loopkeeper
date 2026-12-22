@@ -5,7 +5,7 @@ import {titleText as t,readUILocale} from './title-copy.js?v=0.6.140';
 import {inspectTitleSave,titlePreferences,saveTitlePreferences,startTitleChallenge,withTitleWriter} from './title-state.js?v=0.6.140';
 import {createGame} from './engine.js?v=0.6.140';
 import {replayAchievementsMarkup} from './replay-achievements-ui.js?v=0.6.140';
-const VERSION='0.6.140';
+import {VERSION} from './version.js?v=0.6.140';
 // Decorative vectors keep a consistent silhouette across the four locales.
 const icon=path=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">${path}</svg>`;
 const ICONS={
