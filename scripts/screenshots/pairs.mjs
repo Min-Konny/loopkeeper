@@ -27,8 +27,8 @@ function sideState(dir,report,shot) {
   if(mine.length>1)return {problem:'recorded more than once'};
   if(mine[0]?.skipped)return {skipped:String(mine[0].skipped)};
   if(mine[0]?.file===shot.name+'.png')return isPng(path.join(dir,shot.name+'.png'))?{tab:tabName(mine[0].tab)}:{problem:'recorded but the PNG is missing'};
-  // A failure stops the rest of that state and size, so it is recorded without a screen name.
-  const failed=records.find(r=>r.failed);
+  // A tab that did not open names its screen. Any other failure stops the rest of that state and size and names none.
+  const failed=mine[0]?.failed?mine[0]:records.find(r=>r.failed&&!r.screen);
   return {problem:failed?'capture failed: '+String(failed.failed):'not recorded'};
 }
 export function pairShots(beforeDir,afterDir) {

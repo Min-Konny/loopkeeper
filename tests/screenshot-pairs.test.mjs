@@ -64,16 +64,16 @@ test('capture drops the previous report before it starts',()=>{
 });
 
 // Simulates a checkout: which tabs the navigation has and which one is open after the title.
-function captured(w,n,{tabs,first,screens='title,home,gather'}){
+function captured(w,n,{tabs,first,screens='title,home,gather',stuck=[]}){
   const root=w.dir(n+'-src'),fake=w.dir(n+'-browser.mjs'),out=w.dir(n);fs.mkdirSync(path.join(root,'src'),{recursive:true});
   for(const f of ['engine.js','save-storage.js'])fs.writeFileSync(path.join(root,'src',f),'export {};');fs.writeFileSync(path.join(root,'package.json'),'{"type":"module"}');
   fs.writeFileSync(fake,`import fs from 'node:fs';const tabs=${JSON.stringify(tabs)};const png=Buffer.from('${png.toString('hex')}','hex');
 function newPage(){let open=null;const find=s=>{if(s.includes('.selected'))return tabs.filter(t=>t===open);const m=/data-tab="([^"]+)"/.exec(s);return m?tabs.filter(t=>t===m[1]):[];};
 return {on(){},goto:async()=>{},waitForSelector:async()=>{},waitForTimeout:async()=>{},click:async()=>{open=${JSON.stringify(first)};},evaluate:async()=>0,
-locator:s=>({count:async()=>find(s).length,first:()=>({evaluate:async()=>{open=find(s)[0];},getAttribute:async()=>find(s)[0]})}),
+locator:s=>({count:async()=>find(s).length,first:()=>({evaluate:async()=>{if(!${JSON.stringify(stuck)}.includes(find(s)[0]))open=find(s)[0];},getAttribute:async()=>find(s)[0]})}),
 screenshot:async({path})=>fs.writeFileSync(path,Buffer.concat([png,Buffer.from('open:'+open)]))};}
 export const chromium={launch:async()=>({newContext:async()=>({newPage:async()=>newPage(),close:async()=>{}}),close:async()=>{}})};`);
-  const r=spawnSync(process.execPath,[fileURLToPath(new URL('../scripts/screenshots/capture.mjs',import.meta.url)),'--root',root,'--out',out,'--states','fresh','--sizes','1280x720','--screens',screens],{encoding:'utf8',env:{...process.env,PLAYWRIGHT_MODULE:fake}});
+  const r=spawnSync(process.execPath,[fileURLToPath(new URL('../scripts/screenshots/capture.mjs',import.meta.url)),'--root',root,'--out',out,'--states','fresh','--sizes','1280x720',...(screens?['--screens',screens]:[])],{encoding:'utf8',env:{...process.env,PLAYWRIGHT_MODULE:fake}});
   assert.equal(r.status,0,r.stderr);const seen=s=>{const f=path.join(out,s+'-fresh-1280x720.png');return fs.existsSync(f)?fs.readFileSync(f,'latin1').split('open:')[1]:null;};
   return {seen,shots:JSON.parse(fs.readFileSync(path.join(out,'report.json'),'utf8')).shots};
 }
@@ -101,4 +101,19 @@ test('equal bytes are not called identical when the entry tabs differ or are unk
     const w=workspace();side(w,'before',all.map(s=>taken(s,before)));side(w,'after',all.map(s=>taken(s,after)));
     const sheets=run(w).detail.sheets;assert.equal(sheets.filter(s=>s.file.startsWith('entry-')).length,6);for(const s of sheets)assert.equal(s.same,s.file.startsWith('entry-')?same:true,s.file);
   }
+});
+test('a tab that does not open is a failure of that screen only, not a picture of another one',()=>{
+  const w=workspace(),tabs=['home','gather'];captured(w,'before',{tabs,first:'home'});
+  const c=captured(w,'after',{tabs,first:'home',stuck:['gather']});
+  assert.equal(c.seen('gather'),null);assert.equal(c.seen('home'),'home');assert.match(c.shots.find(s=>s.screen==='gather').failed,/did not open \(still on home\)/);
+  const r=run(w);assert.equal(r.status,0,r.stderr);assert.deepEqual(r.counts,counts(3,1,0));
+  assert.deepEqual(r.detail.missing.map(m=>[m.name,m.gaps.map(g=>g.side)]),[['gather-fresh-1280x720',['after']]]);assert.match(r.detail.missing[0].gaps[0].reason,/did not open/);
+});
+test('leaving out --screens captures title, entry, home and gather',()=>{
+  const c=captured(workspace(),'x',{tabs:['home','gather'],first:'home',screens:null});
+  assert.deepEqual(c.shots.map(s=>s.screen),['title','entry','home','gather']);
+});
+test('an entry tab known on one side only is never called identical',()=>{
+  const w=workspace();side(w,'before',all.map(s=>taken(s,'home')));side(w,'after',all.map(s=>taken(s,'')));
+  const entries=run(w).detail.sheets.filter(s=>s.file.startsWith('entry-'));assert.equal(entries.length,6);for(const s of entries){assert.equal(s.same,null);assert.equal(s.differentScreens,true);}
 });

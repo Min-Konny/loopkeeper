@@ -80,12 +80,16 @@ for(const state of states) for(const [width,height] of sizes) {
       await page.click(saves[state]?'[data-title-action="continue"]':'[data-title-action="new"]');
       await page.waitForSelector('#navigation .nav-item',{timeout:20000});await page.waitForTimeout(2500);
       const open=page.locator('#navigation [data-tab].selected');
-      await shot('entry',{tab:await open.count()?await open.first().getAttribute('data-tab'):''});
+      const openTab=async()=>await open.count()?await open.first().getAttribute('data-tab'):'';
+      await shot('entry',{tab:await openTab()});
       for(const screen of screens.filter(s=>s!=='title'&&s!=='entry')) {
         const tab=page.locator(`#navigation [data-tab="${screen}"]`);
         if(!await tab.count()){report.push({screen,state,width,height,skipped:'no such tab in this checkout or state'});continue;}
         // Narrow layouts keep navigation in a menu; selecting through the DOM works at every width.
         await tab.first().evaluate(node=>node.click());await page.waitForTimeout(900);
+        // Never file whatever is on screen under the name of a tab that did not open.
+        const shown=await openTab();
+        if(shown!==screen){report.push({screen,state,width,height,failed:`the tab did not open (still on ${shown||'an unknown tab'})`});continue;}
         const expanded=page.locator('#expanded-work-dialog[open] [data-close], #expanded-work-dialog[open] button[aria-label]');
         await shot(screen);
         if(await expanded.count())await page.keyboard.press('Escape');
