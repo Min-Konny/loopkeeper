@@ -1,6 +1,8 @@
 # Claude implementation / Codex review loop
 
-Status: the title pilot created PR #22, received Codex feedback, applied a Claude repair, then passed re-review. The next active task is the dashboard (#5).
+Status: the title pilot created PR #22, received Codex feedback, applied a Claude repair, then passed re-review. Dashboard PR #39 passed layout-fit checks at 1280×720 and 1920×1080 and was merged into `codex/graphics-baseline`. Those checks left the match to the target image unassessed. Issue #51 tracks the remaining visual work.
+
+Read the target Issue, source paths and baseline SHA from `scripts/factory/graphics-catalog.json` on `main`. Listing an Issue does not authorize work. Keep #6 and PR #47 on hold until the target image is selected in #58.
 
 The user approved this role split on 2026-11-13. One screen corresponds to one graphics Issue. Original and widescreen visual references live in PR #3. The integrated baseline is pinned at codex/graphics-baseline (PR #16); do not merge it into main merely to activate automation. GitHub Pages serves main directly. The old local 0.6.81 checkout must not be used.
 
@@ -15,7 +17,7 @@ The publisher saves the new PR head and marks the draft ready for Codex. During 
 ## Intentional limits
 
 - This bounded zero-tool generator can edit small existing UI modules, not autonomously generate binary artwork, inspect screenshots or restructure the whole monolithic UI. It receives the Issue and source as text. Shared PNGs are available to human and interactive agents, but this generator does not fetch them. Use the reference-derived acceptance criteria; actual visual matching still requires screenshot review. Do not claim automatic visual acceptance.
-- Only one catalog task is active. After its PR is reviewed/merged, prepare the next scope and snapshot; the twelve Issues are a backlog, not twelve concurrently running agents.
+- The catalog lists one task at a time. After its PR is reviewed/merged, prepare the next scope and snapshot; the twelve Issues are a backlog, not twelve concurrently running agents.
 - Failed/uncertain runs leave `running` reserved. Never automatically rerun a charged invocation, delete the reservation, or recreate a missing initialized state. Reconcile official run, branch, PR and checkpoint first. Changes to main/Issue/catalog stop the loop.
 - Source regression is not independent proof of correctness. The trusted tests run in the same language runtime as candidate JS. Browser checks and screenshots remain separate and must name their SHA.
 
@@ -52,8 +54,8 @@ All twelve screens are in scope, in issue order. The coordinator operates on one
 
 | Issue | Screen |
 | --- | --- |
-| #4 | Title (visual review pending) |
-| #5 | Base dashboard (active) |
+| #4 | Title update merged into `main` via PR #48. Assess the match to the target image separately under #4. |
+| #5 | Base dashboard |
 | #6 | Work and action queue |
 | #7 | Village and construction |
 | #8 | Equipment and inventory |
