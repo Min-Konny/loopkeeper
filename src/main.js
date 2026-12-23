@@ -89,6 +89,7 @@ import { startEndless } from './engine.js?v=0.6.140';
 import { augmentStatusMarkup } from './augments-ui.js?v=0.6.140';
 import { getActionYields } from './engine.js?v=0.6.140';
 import { reportMarkup, enemyRoadmap, challengesMarkup, chapterPresentation, queueTimingMarkup, dropQueueForecast, conditionalMarkup, updateConditionDraft, conditionalRequest, conditionLabel } from './strategy-ui.js?v=0.6.140';
+import {skillActivity} from './skill-activity.js?v=0.6.140';
 import { enqueueConditional } from './engine.js?v=0.6.140';
 import { tradeResource } from "./engine.js?v=0.6.140";
 import { changelogMarkup } from "./changelog.js?v=0.6.140";
@@ -627,12 +628,14 @@ function renderNavigation() {
       )
       .join(""),
   );
+  const activity=skillActivity(state,[...ACTIONS,...RECIPES]);
   setHTML(
     "#skill-list",
     SKILLS.filter(skill=>skillVisible(state,skill.id)).map((skill) => {
       const run = skillLevel(skill.id),
-        permanent = skillLevel(skill.id, true);
-      return `<button class="sidebar-skill ${selectedSkill === skill.id ? "selected" : ""}" data-skill="${skill.id}" data-focus="skill-${skill.id}" aria-label="${escape(uiText('skill.aria',{skill:entityText('skill',skill),level:run.level,permanent:permanent.level}))}" aria-pressed="${selectedSkill === skill.id}"><span class="skill-symbol ${skill.id}">${icon(skillIcons[skill.id])}</span><span class="compact-skill-level" aria-hidden="true">Lv.${run.level}</span><span class="skill-data"><span class="skill-row"><span>${escape(entityText('skill',skill))}</span><span class="skill-numbers">${run.level} <b>/ ${permanent.level}</b></span></span><span class="thin-track"><i style="width:${progress(run.progress)}%"></i></span></span></button>`;
+        permanent = skillLevel(skill.id, true),
+        doing = activity?.skill === skill.id ? uiText(activity.copy) : "";
+      return `<button class="sidebar-skill ${selectedSkill === skill.id ? "selected" : ""}" data-skill="${skill.id}" data-focus="skill-${skill.id}" aria-label="${escape(uiText('skill.aria',{skill:entityText('skill',skill),level:run.level,permanent:permanent.level})+(doing?' · '+doing:''))}" aria-pressed="${selectedSkill === skill.id}"><span class="skill-symbol ${skill.id}">${icon(skillIcons[skill.id])}</span><span class="compact-skill-level" aria-hidden="true">Lv.${run.level}${doing?`<b class="skill-doing">${doing}</b>`:""}</span><span class="skill-data"><span class="skill-row"><span>${escape(entityText('skill',skill))}</span><span class="skill-numbers">${run.level} <b>/ ${permanent.level}</b></span></span>${doing?`<b class="skill-doing">${doing}</b>`:""}<span class="thin-track"><i style="width:${progress(run.progress)}%"></i></span></span></button>`;
     }).join(""),
   );
   setHTML(
@@ -760,7 +763,7 @@ function renderWork() {
   const combat = state.run.status === "combat";
   setHTML(
     "#active-work",
-    `<div class="active-work ${working ? "working" : ""} ${combat ? "battle" : ""}">${working && !combat ? workScene(activeDefinition.skill, activeDefinition.id, state.run.equipment, state) : `<div class="active-icon">${icon(combat ? "shield" : "clock")}</div>`}<div class="active-detail"><div><strong>${combat ? uiText('work.defending') : working ? escape(definitionName(activeDefinition)) : !isLegacy(state)&&getClockStatus(state).kind!=='none' ? escape(clockText(state,getClockStatus(state))) : uiText('work.choose')}</strong>${trainingPurpose(state) ? `<small class="training-purpose">${escape(trainingPurpose(state))}</small>` : ""}<span>${combat ? uiText('work.afterCombat') : working ? `<span data-work-time></span>` : state.settings.paused ? uiText('work.paused') : uiText('work.countdown')}</span></div><div class="work-track" ${working && !combat ? `role="progressbar" aria-label="${escape(uiText('work.progressAria',{name:definitionName(activeDefinition)}))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"` : 'aria-hidden="true"'}><i data-live-work style="width:0%"></i></div>${preparationMarkup(state)}</div>${working ? `<button class="stop-button" data-command="stop" data-focus="stop" title="${uiText('work.stop')}" aria-label="${uiText('work.stop')}">${icon("close")}</button>` : ""}</div>`,
+    `<div class="active-work ${working ? "working" : ""} ${combat ? "battle" : ""}">${working && !combat ? workScene(activeDefinition.skill, activeDefinition.id, state.run.equipment, state) : `<div class="active-icon">${icon(combat ? "shield" : "clock")}</div>`}<div class="active-detail"><div><strong>${combat ? uiText('work.defending') : working ? escape(definitionName(activeDefinition)) : !isLegacy(state)&&getClockStatus(state).kind!=='none' ? escape(clockText(state,getClockStatus(state))) : uiText('work.choose')}</strong>${trainingPurpose(state) ? `<small class="training-purpose">${escape(trainingPurpose(state))}</small>` : ""}<span>${combat ? uiText('work.afterCombat') : working ? `<span data-work-time></span>${state.settings.paused?` <b class="work-paused">${uiText('camp.paused')}</b>`:''}` : state.settings.paused ? uiText('work.paused') : uiText('work.countdown')}</span></div><div class="work-track" ${working && !combat ? `role="progressbar" aria-label="${escape(uiText('work.progressAria',{name:definitionName(activeDefinition)}))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"` : 'aria-hidden="true"'}><i data-live-work style="width:0%"></i></div>${preparationMarkup(state)}</div>${working ? `<button class="stop-button" data-command="stop" data-focus="stop" title="${uiText('work.stop')}" aria-label="${uiText('work.stop')}">${icon("close")}</button>` : ""}</div>`,
   );
   setHTML("#useful-goals",["gather","craft","village"].includes(tab)?usefulGoalsMarkup(state):"");
   setHTML("#early-raid-control",["gather","craft","village"].includes(tab)?earlyRaidControl(state):"");
@@ -1653,7 +1656,7 @@ document.addEventListener("click", (event) => {
     saveGame();
   }
   if(button.dataset.gatherView){const result=saveGatherView(localStorage,button.dataset.gatherView);if(result.ok){gatherView=result.view;gatherTried=result.tried;}else toast("表示設定を保存できませんでした。現在の表示を保持します。");}
-  if(button.dataset.gatherDetail){const id=button.dataset.gatherDetail,card=document.querySelector('[data-action="'+CSS.escape(id)+'"]')?.closest(".gather-card"),action=ACTIONS.find(a=>a.id===id);if(card && action){gatherDetailId=id;state.settings.paused=true;gatherDetailDialog.innerHTML='<div class="dialog-heading"><h2 id="gather-detail-title">'+escape(entityText('action',action))+'</h2><button class="icon-button" data-close="gather-detail-dialog" aria-label="閉じる" data-ui-aria="common.close">×</button></div>'+card.querySelector(".action-summary").innerHTML+card.querySelector(".action-details").innerHTML+(card.querySelector(".gather-reservation")?.outerHTML || "");gatherDetailDialog.showModal();}}
+  if(button.dataset.gatherDetail){const id=button.dataset.gatherDetail,card=document.querySelector('[data-action="'+CSS.escape(id)+'"]')?.closest(".gather-card"),action=ACTIONS.find(a=>a.id===id);if(card && action){gatherDetailId=id;overlayPause.set(gatherDetailDialog,state.settings.paused);state.settings.paused=true;gatherDetailDialog.innerHTML='<div class="dialog-heading"><h2 id="gather-detail-title">'+escape(entityText('action',action))+'</h2><button class="icon-button" data-close="gather-detail-dialog" aria-label="閉じる" data-ui-aria="common.close">×</button></div>'+card.querySelector(".action-summary").innerHTML+card.querySelector(".action-details").innerHTML+(card.querySelector(".gather-reservation")?.outerHTML || "");gatherDetailDialog.showModal();}}
   if (button.dataset.action) {
     const result = selectManualAction(state, button.dataset.action);
     if (!result.ok) toast(result.reason,button.dataset.action);
@@ -1668,7 +1671,7 @@ document.addEventListener("click", (event) => {
   if (button.dataset.close)
     document.getElementById(button.dataset.close).close();
   switch (button.dataset.command) {
-    case 'gather-display-guide':state.settings.paused=true;renderGatherGuide();gatherGuideDialog.showModal();break;
+    case 'gather-display-guide':overlayPause.set(gatherGuideDialog,state.settings.paused);state.settings.paused=true;renderGatherGuide();gatherGuideDialog.showModal();break;
     case 'material-priority-menu': {
       const result=prepareMaterialPriority(state);
       if (!result.ok) { toast(result.reason); break; }

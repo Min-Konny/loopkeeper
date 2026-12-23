@@ -582,6 +582,9 @@ html, body { height: 100%; overflow: hidden; }
 
 /* Narrow navigation keeps the current skill level visible next to its symbol. */
 .compact-skill-level { display: none; }
+/* The skill of the current work is named in words, whichever skill is open. */
+.skill-doing { display: block; font-size: 12px; line-height: 1.4; color: #e6ce96; font-weight: 700; overflow-wrap: anywhere; }
+.compact-skill-level .skill-doing { font-size: 10px; }
 @media (max-width: 820px) {
   .sidebar .sidebar-skill { flex-direction: column; gap: 4px; padding: 7px 0; }
   .compact-skill-level { display: block; font-size: 12px; line-height: 1.3; color: #e6ce96; font-weight: 700; }
