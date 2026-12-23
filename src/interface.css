@@ -59,3 +59,6 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .finish-details{margin:16px 0}.finish-details>summary{min-height:44px;cursor:pointer}
 .finish-return{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #bba061;border-radius:8px;padding:10px;margin-bottom:12px;flex-wrap:wrap;font-size:14px}
 @media(max-width:690px){.finish-choices{grid-template-columns:1fr;gap:14px}.finish-choices .button{min-height:44px}.finish-choices small{margin-top:4px}.finish-return .button{width:100%;font-size:14px}}
+/* The skill of the current work is named in words, whichever skill is open. */
+.skill-doing { display: block; font-size: 12px; line-height: 1.4; color: #e6ce96; font-weight: 700; overflow-wrap: anywhere; }
+.compact-skill-level .skill-doing { font-size: 10px; }
