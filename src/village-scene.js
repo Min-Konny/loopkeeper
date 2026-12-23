@@ -7,6 +7,15 @@ const spritesURL = new URL('../assets/village/sprites-v1.png', import.meta.url).
 const river = [[0,510],[135,510],[262,554],[285,606],[376,624],[478,650],[540,682],[640,704],[739,722],[820,752],[917,782],[1000,816],[1080,840],[1080,876],[1001,915],[899,920],[805,890],[727,859],[660,828],[580,798],[511,769],[460,737],[405,711],[333,689],[259,667],[191,641],[116,613],[60,600],[0,595]];
 function polygon(ctx, points) {ctx.beginPath(); points.forEach(([x,y], i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));ctx.closePath();}
 
+// Results that depend only on an image are kept between visits to the settlement, one per image.
+// They are stored after the work succeeds, replaced when the image differs, and dropped on a load error.
+const prepared = new Map();
+function prepareOnce(name, image, work) {
+  const key = `${image.currentSrc||image.src} ${image.naturalWidth}x${image.naturalHeight}`;
+  if(prepared.get(name)?.key!==key) {prepared.delete(name);prepared.set(name,{key,value:work()});}
+  return prepared.get(name).value;
+}
+
 export function mountVillageScene(host) {
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
@@ -18,14 +27,14 @@ export function mountVillageScene(host) {
   const ctx = canvas.getContext('2d');
   const waterLayer=document.createElement('canvas');waterLayer.width=W;waterLayer.height=H;
   const waterCtx=waterLayer.getContext('2d');
-  const waterMask=document.createElement('canvas');waterMask.width=W;waterMask.height=H;
   const background = new Image(), atlas = new Image();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let ready = false, destroyed = false, active = false, visible = false, raf = 0, last = 0, t = 0;
-  const bounds = [];
+  let bounds = [], waterMask = null;
   let life = villageLife(), lifeKey = '';
   function prepareWaterMask() {
-    const m=waterMask.getContext('2d',{willReadFrequently:true});
+    const mask=document.createElement('canvas');mask.width=W;mask.height=H;
+    const m=mask.getContext('2d',{willReadFrequently:true});
     m.drawImage(background,0,0,W,H);
     const pixels=m.getImageData(0,0,W,H),original=new Uint8ClampedArray(pixels.data);
     // A 3px dry margin protects bank edges and bridge piers, including anti-aliased pixels.
@@ -39,9 +48,11 @@ export function mountVillageScene(host) {
       pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=255;pixels.data[i+3]=wet?255:0;
     }
     m.putImageData(pixels,0,0);
+    return mask;
   }
   // Trim transparent margins once. Coordinates remain local to each atlas cell.
   function prepareAtlas() {
+    const cells = [];
     const scratch = document.createElement('canvas'); scratch.width = atlas.naturalWidth; scratch.height = atlas.naturalHeight;
     const s = scratch.getContext('2d',{willReadFrequently:true}); s.drawImage(atlas,0,0);
     const cw = scratch.width / 4, ch = scratch.height / 4;
@@ -52,9 +63,10 @@ export function mountVillageScene(host) {
       for(let y=0;y<ch;y++) for(let x=0;x<cw;x++) if(pixels[(y*cw+x)*4+3]>100) {
         left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);
       }
-      bounds.push(right>left ? [sx+left,sy+top,right-left+1,bottom-top+1] : [sx,sy,cw,ch]);
+      cells.push(right>left ? [sx+left,sy+top,right-left+1,bottom-top+1] : [sx,sy,cw,ch]);
     }
     scratch.width = scratch.height = 0;
+    return cells;
   }
   function sprite(id,x,y,w,h,{angle=0,flip=false,alpha=1}={}) {
     ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(angle);ctx.scale(flip?-1:1,1);ctx.globalAlpha=alpha;
@@ -157,8 +169,8 @@ export function mountVillageScene(host) {
   const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});observer.observe(host);
   document.addEventListener('visibilitychange',sync);reduced.addEventListener('change',sync);
   Promise.all([new Promise((resolve,reject)=>{background.onload=resolve;background.onerror=reject;background.src=backgroundURL;}),new Promise((resolve,reject)=>{atlas.onload=resolve;atlas.onerror=reject;atlas.src=spritesURL;})]).then(()=>{
-    if(destroyed)return;prepareAtlas();prepareWaterMask();ready=true;host.dataset.loaded='true';draw();sync();
-  }).catch(()=>{if(!destroyed){host.dataset.loaded='error';if(background.complete&&background.naturalWidth)ctx.drawImage(background,0,0,W,H);}});
+    if(destroyed)return;bounds=prepareOnce('atlas',atlas,prepareAtlas);waterMask=prepareOnce('water',background,prepareWaterMask);ready=true;host.dataset.loaded='true';draw();sync();
+  }).catch(()=>{prepared.clear();if(!destroyed){host.dataset.loaded='error';if(background.complete&&background.naturalWidth)ctx.drawImage(background,0,0,W,H);}});
   // Presentation input only. A still scene (paused effects, reduced motion) is repainted once per change.
   function setState(value){const next=villageLife(value),key=JSON.stringify({...next,threat:Math.round(next.threat*40)});if(key===lifeKey)return;life=next;lifeKey=key;host.dataset.threat=next.threat.toFixed(2);if(ready&&!destroyed&&!running())draw();}
   return {setState,setActive(value){active=Boolean(value);sync();},destroy(){unsubscribeLocale();destroyed=true;cancelAnimationFrame(raf);observer.disconnect();document.removeEventListener('visibilitychange',sync);reduced.removeEventListener('change',sync);background.onload=background.onerror=atlas.onload=atlas.onerror=null;canvas.remove();}};
