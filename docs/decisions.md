@@ -13,3 +13,10 @@ menu sits directly on the scene, with a short dark wooden and brass plate for
 the primary action instead of a surrounding panel. Keep the four existing actions,
 their state, and the save summary; the design reference is not a replacement
 background or a source of new controls.
+
+# 控え（バックアップ）の扱い
+
+2026-12-24 に確定（#67）。
+
+- 1分以内に続いた設定変更は、1件の控えにまとめる。自動・読み込み前・転生前の控えは、設定変更で置き換えない。
+- 控えから開いたときは、続けるかどうかを最初に選ぶ。続けると自動保存を再開し、読めなかった元のデータは別に残す。

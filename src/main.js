@@ -204,6 +204,7 @@ const wideWorkLayout=window.matchMedia("(min-width:1000px)");
 let queueExpanded = false;
 let queueRailMutation=false;
 let loadWarning = "";
+let openedBackupAt = null;
 let state = loadGame();
 let foundationPending=false;let farmOfflinePending=false;
 let {
@@ -334,6 +335,7 @@ function loadGame() {
   try {
     const loaded = loadStoredGame(localStorage);
     loadWarning = loaded.warning;
+    openedBackupAt = loaded.backupAt ?? null;
     if (loaded.game) return loaded.game;
   } catch {
     loadWarning =
@@ -1322,10 +1324,19 @@ function showSettingsMenu() {
   render();
 }
 
+// Automatic saving waits until the player accepts the backup that was opened.
+function choosingBackup() { return Boolean(loadWarning) && openedBackupAt !== null; }
+function offerBackup() {
+  const dialog = document.querySelector("#save-dialog");
+  if (!session.owned || !choosingBackup() || dialog.open) return;
+  // Closing this choice must leave time stopped, like any other loaded game.
+  overlayPause.set(dialog, true);
+  showSaveMenu();
+}
 function showSaveMenu() {
   state.settings.paused = true;
   document.querySelector("#save-dialog").innerHTML =
-    `<div class="dialog-heading"><div class="eyebrow">${copySpan('save.eyebrow')}</div><button class="icon-button" data-close="save-dialog" aria-label="${uiText('common.close')}" data-ui-aria="common.close">${icon("close")}</button></div><h2 id="save-title">${copySpan('save.heading')}</h2><p class="dialog-lead">${copySpan('save.lead')}</p>${loadWarning ? `<div class="save-warning">${escape(loadWarning)}</div>` : ""}<div class="save-summary"><span>${copySpan('save.generation',{generation:state.meta.generation})}</span><strong>${copySpan('save.best',{wave:state.meta.bestWave})}</strong><span>${copySpan('save.survival',{time:time(state.run.elapsed)})}</span></div><div class="save-options"><button class="button gold-outline" data-command="export">${icon("save")}${copySpan('save.export')}</button><button class="button muted" data-command="import">${icon("book")}${copySpan('save.import')}</button></div><p class="fine-print">${copySpan('save.backupHint')}</p><button class="button gold full-width" data-command="save-now">${copySpan('save.now')}</button>`;
+    `<div class="dialog-heading"><div class="eyebrow">${copySpan('save.eyebrow')}</div><button class="icon-button" data-close="save-dialog" aria-label="${uiText('common.close')}" data-ui-aria="common.close">${icon("close")}</button></div><h2 id="save-title">${copySpan('save.heading')}</h2>${choosingBackup() ? `<p class="dialog-lead">${copySpan('save.resumeLead',{date:formatDate(new Date(openedBackupAt),{dateStyle:'short',timeStyle:'medium'})})}</p><button class="button gold full-width" data-command="save-now">${copySpan('save.resumeBackup')}</button>` : `<p class="dialog-lead">${copySpan('save.lead')}</p>${loadWarning ? `<div class="save-warning">${escape(loadWarning)}</div>` : ""}`}<div class="save-summary"><span>${copySpan('save.generation',{generation:state.meta.generation})}</span><strong>${copySpan('save.best',{wave:state.meta.bestWave})}</strong><span>${copySpan('save.survival',{time:time(state.run.elapsed)})}</span></div><div class="save-options"><button class="button gold-outline" data-command="export">${icon("save")}${copySpan('save.export')}</button><button class="button muted" data-command="import">${icon("book")}${copySpan('save.import')}</button></div><p class="fine-print">${copySpan('save.backupHint')}</p>${choosingBackup() ? "" : `<button class="button gold full-width" data-command="save-now">${copySpan('save.now')}</button>`}`;
   document
     .querySelector("#save-dialog")
     .insertAdjacentHTML(
@@ -1869,14 +1880,21 @@ document.addEventListener("click", (event) => {
       if (raw) downloadText(raw, "loopkeeper-unreadable.json");
       break;
     }
-    case "save-now":
+    case "save-now": {
+      const resuming = choosingBackup();
       saveGame(true);
+      if (resuming && !saveFailed) {
+        openedBackupAt = null;
+        overlayPause.set(document.querySelector("#save-dialog"), true);
+        document.querySelector("#save-dialog").close();
+      }
       toast(
         saveFailed
           ? uiText('save.failed')
-          : uiText('save.saved'),
+          : uiText(resuming ? 'save.resumed' : 'save.saved'),
       );
       break;
+    }
     case "export":
       exportSave();
       break;
@@ -2463,6 +2481,7 @@ const session = createSessionOwner({
   },
   onChange() {
     render();
+    offerBackup();
   },
 });
 // Keep one exit path: onRelease saves an explicitly opted-in running life before

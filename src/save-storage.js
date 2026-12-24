@@ -55,7 +55,7 @@ export function loadStoredGame(storage) {
   const game = decodeRecord(raw);
   if (game) return { game, warning: '' };
   const backup = readBackups(storage)[0];
-  return { game: backup ? decodeRecord(backup.record) : null, warning: backup ? '保存データを読み込めなかったため、バックアップを開きました。保存メニューで確認してください。' : '保存データを読み込めませんでした。元のデータは上書きせず、仮の周回を開きました。' };
+  return { game: backup ? decodeRecord(backup.record) : null, ...(backup ? { backupAt: backup.savedAt } : {}), warning: backup ? '保存データを読み込めなかったため、バックアップを開きました。保存メニューで確認してください。' : '保存データを読み込めませんでした。元のデータは上書きせず、仮の周回を開きました。' };
 }
 // Backups are optional when the browser runs out of room: keep as many as fit.
 function storeBackups(storage, entries, least) {
@@ -68,7 +68,7 @@ function storeBackups(storage, entries, least) {
   }
   return -1;
 }
-export function writeStoredGame(storage, game, { now = Date.now(), checkpoint = false } = {}) {
+export function writeStoredGame(storage, game, { now = Date.now(), checkpoint = false, settingChange = false } = {}) {
   const payload = serializeGame(game);
   if (!parseSave(payload)) throw new Error('Invalid game');
   const previous = storage.getItem(STORAGE_KEY);
@@ -78,7 +78,11 @@ export function writeStoredGame(storage, game, { now = Date.now(), checkpoint = 
   const age = backups.length ? now - backups[0].savedAt : Infinity;
   if (checkpoint || (previous && decodeRecord(previous) && (age >= 60000 || age < 0))) {
     const snapshot = checkpoint ? JSON.stringify({ storageVersion: 2, savedAt: now, payload }) : previous;
-    const entries = [{ savedAt: now, record: snapshot }, ...backups].slice(0, 5);
+    // Setting changes within a minute share one backup, so they cannot push out older ones.
+    // Automatic, import and rebirth backups have no changesSince and are never replaced.
+    const since = settingChange && backups[0]?.changesSince, joins = Number.isFinite(since) && now >= since && now - since < 60000;
+    const entry = { savedAt: now, ...(settingChange ? { changesSince: joins ? since : now } : {}), record: snapshot };
+    const entries = [entry, ...(joins ? backups.slice(1) : backups)].slice(0, 5);
     const kept = storeBackups(storage, entries, 1);
     // An explicit replacement needs its checkpoint; automatic saving does not.
     if (kept > 0) backups = entries.slice(0, kept);
@@ -119,7 +123,7 @@ export function commitStoredGameEdit(storage, current, replacement, { now = Date
   const next = structuredClone(replacement);
   synchronizeFreeFeatures(next);
   if (!parseSave(serializeGame(next)) || !parseSave(serializeGame(current))) throw new Error('Invalid game');
-  writeStoredGame(storage, current, { now, checkpoint: true });
+  writeStoredGame(storage, current, { now, checkpoint: true, settingChange: true });
   writeStoredGame(storage, next, { now });
   return next;
 }
