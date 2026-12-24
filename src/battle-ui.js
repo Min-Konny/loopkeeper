@@ -8,17 +8,15 @@ import {mountBattleParty,updateBattleParty}from './party-ui.js?v=0.6.140';
 import{frameStaticPortrait}from './portrait-frame.js?v=0.6.140';
 import {pixelFacilityProduct} from './pixel-product-art.js?v=0.6.140';
 import {getCatalog} from './engine.js?v=0.6.140';
-import{generatedEnemySource,enemyVisualKind}from './enemy-art.js?v=0.6.140';
+import{battleEnemyArt}from './village-art.js?v=0.6.140-battle1';
 import{generatedHeroSource,playerVisualKind}from './hero-art.js?v=0.6.140';
 import{mountPhaserDuel}from './phaser-duel-scene.js?v=0.6.140';
 import{duelSnapshot}from './duel-motion.js?v=0.6.140';
 import {battleFood,potionCapacity}from './meals.js?v=0.6.140';
 import {mealEffectText}from './meal-ui.js?v=0.6.140';
 import {battlePressure,pressuredAttack}from './battle-pressure.js?v=0.6.140';
-import {forestChiefPortrait} from './forest-chief-art.js?v=0.6.140';
 import {pixelBattlePortrait} from './pixel-battle-art.js?v=0.6.140';
 import { getPlayerStrike } from './engine.js?v=0.6.140';
-import {routeById}from './routes.js?v=0.6.140';
 import { equipmentMaterial } from './visual-design.js?v=0.6.140';
 import { battleSound } from "./presentation.js?v=0.6.140";
 import { getStats, getFoodHealing, getCombatPreview } from "./engine.js?v=0.6.140";
@@ -402,25 +400,15 @@ export function renderBattle(dialog, state) {
     el["enemy-name"],
     encounterName(state,enemy) + (enemy.trait || enemy.pressure ? " · " + (getUILocale()==='ja'?getCombatPreview(state).trait:enemyTraitText(enemy)) : ""),
   );
-  const portraitId = enemy.trait === "flying" ? "winged" : enemy.isBoss
-    ? "boss"
-    : ["wolf", "raider", "boss", "knight", "giant"][
-        Math.min(enemy.wave - 1, 4)
-      ];
-  const regionArt=routeById(run.routes?.active?.id)?.image;
-  const forestChief = enemy.id === "forest_chief" && enemy.isBoss && !run.routes?.active;
-  const fallbackSrc = forestChief
-    ? forestChiefPortrait()
-    : pixelBattlePortrait(regionArt ? regionArt.split("/").pop().replace(".svg", "") : portraitId);
+  const {generated,fallback:fallbackSrc,visualKind}=battleEnemyArt(enemy,run.routes?.active?.id);
   const playerFallback=pixelBattlePortrait('player',run.equipment);
   view.failedPlayerArt??=new Set();
   const hero=generatedHeroSource(run.equipment),heroArt=hero&&!view.failedPlayerArt.has(hero)?hero:null;
   const playerSrc=heroArt||playerFallback;
-  const generated=generatedEnemySource(portraitId,{regional:!!run.routes?.active,forestChief,routeId:run.routes?.active?.id,enemyId:enemy.id,isBoss:!!enemy.isBoss});
   view.failedEnemyArt??=new Set();
   const artSource=generated&&!view.failedEnemyArt.has(generated)?generated:null;
   const portraitSrc=artSource||fallbackSrc;
-  view.duel.update(duelSnapshot(state,key,playerSrc,portraitSrc,!!artSource,forestChief?'wolf':enemyVisualKind(portraitId,run.routes?.active?.id,!run.routes?.active&&enemy.isBoss?enemy.id:null),!!heroArt,playerVisualKind(run.equipment)));
+  view.duel.update(duelSnapshot(state,key,playerSrc,portraitSrc,!!artSource,visualKind,!!heroArt,playerVisualKind(run.equipment)));
   const image=el['enemy-illustration'];
   image.classList.toggle('generated-enemy',!!artSource);
   image.onerror=()=>{if(artSource&&image.getAttribute('src')===artSource){view.failedEnemyArt.add(artSource);image.classList.remove('generated-enemy');image.setAttribute('src',fallbackSrc);frameStaticPortrait(image,false);view.duel.suspend();}};
