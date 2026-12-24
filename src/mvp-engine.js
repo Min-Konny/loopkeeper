@@ -1855,8 +1855,8 @@ function finishBattleReport(s, e, won) {
   const r = { ...e.report, magicState:structuredClone(s.run.magicState||freshMagic()), companion:{id:activeCompanion(s),...s.run.companionState}, enemy: e.name, won, remainingHp: Math.max(0, e.hp), maxHp: e.maxHp };
   r.enchantment=s.run.enchantment?.active?{...s.run.enchantment.active}:null;if(s.run.enchantment)s.run.enchantment.active=null;
   s.run.battleReports = [r, ...(s.run.battleReports || [])].slice(0, 8);
-  if(!s.run.routes?.active)strategy(s).playerDamage += r.player+(r.magic||0)+(r.archer||0);
-  if(!s.run.routes?.active)strategy(s).facilityDamage += r.guards + r.tower + r.counter+(r.pet||0);
+  if(!s.run.routes?.active)strategy(s).playerDamage = Math.min(1e9,strategy(s).playerDamage+r.player+(r.magic||0)+(r.archer||0));
+  if(!s.run.routes?.active)strategy(s).facilityDamage = Math.min(1e9,strategy(s).facilityDamage+r.guards+r.tower+r.counter+(r.pet||0));
   strategy(s).focus = 0;
 }
 function die(s, e, before, damage) {
@@ -2267,6 +2267,8 @@ export function migrateLegacy(old) {
   s.meta = {
     ...s.meta,
     ...structuredClone(old.meta),
+    // Skills added after version 1 start from zero.
+    skills: { ...s.meta.skills, ...structuredClone(old.meta.skills) },
     totalPoints:
       old.meta.points +
       old.meta.upgrades.reduce((n, id) => n + (upgrades.get(id)?.cost || 1), 0),

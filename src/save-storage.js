@@ -57,19 +57,46 @@ export function loadStoredGame(storage) {
   const backup = readBackups(storage)[0];
   return { game: backup ? decodeRecord(backup.record) : null, warning: backup ? '保存データを読み込めなかったため、バックアップを開きました。保存メニューで確認してください。' : '保存データを読み込めませんでした。元のデータは上書きせず、仮の周回を開きました。' };
 }
+// Backups are optional when the browser runs out of room: keep as many as fit.
+function storeBackups(storage, entries, least) {
+  for (let count = Math.min(5, entries.length); count >= least; count--) {
+    try {
+      if (count) storage.setItem(BACKUP_KEY, JSON.stringify(entries.slice(0, count)));
+      else storage.removeItem(BACKUP_KEY);
+      return count;
+    } catch {}
+  }
+  return -1;
+}
 export function writeStoredGame(storage, game, { now = Date.now(), checkpoint = false } = {}) {
   const payload = serializeGame(game);
   if (!parseSave(payload)) throw new Error('Invalid game');
   const previous = storage.getItem(STORAGE_KEY);
-  const backups = readBackups(storage);
-  if (checkpoint || (previous && decodeRecord(previous) && (!backups.length || now - backups[0].savedAt >= 60000))) {
+  const originalBackups = storage.getItem(BACKUP_KEY);
+  let backups = readBackups(storage);
+  // A clock that was set back must not hold up the next backup until it catches up.
+  const age = backups.length ? now - backups[0].savedAt : Infinity;
+  if (checkpoint || (previous && decodeRecord(previous) && (age >= 60000 || age < 0))) {
     const snapshot = checkpoint ? JSON.stringify({ storageVersion: 2, savedAt: now, payload }) : previous;
-    backups.unshift({ savedAt: now, record: snapshot });
-    storage.setItem(BACKUP_KEY, JSON.stringify(backups.slice(0, 5)));
+    const entries = [{ savedAt: now, record: snapshot }, ...backups].slice(0, 5);
+    const kept = storeBackups(storage, entries, 1);
+    // An explicit replacement needs its checkpoint; automatic saving does not.
+    if (kept > 0) backups = entries.slice(0, kept);
+    else if (checkpoint) throw new Error('Backup storage is full');
   }
   // Explicit replacement preserves an unreadable original separately.
   if (previous && !decodeRecord(previous)) storage.setItem(ARCHIVE_KEY, previous);
-  storage.setItem(STORAGE_KEY, JSON.stringify({ storageVersion: 2, savedAt: now, payload }));
+  const record = JSON.stringify({ storageVersion: 2, savedAt: now, payload });
+  try { storage.setItem(STORAGE_KEY, record); return; }
+  catch (error) {
+    // The current progress matters more than older copies of it.
+    for (let count = backups.length - 1; count >= (checkpoint ? 1 : 0); count--) {
+      if (storeBackups(storage, backups.slice(0, count), count) !== count) continue;
+      try { storage.setItem(STORAGE_KEY, record); return; } catch {}
+    }
+    if (originalBackups !== null) try { storage.setItem(BACKUP_KEY, originalBackups); } catch {}
+    throw error;
+  }
 }
 export function unreadableRecord(storage) { try { return storage.getItem(ARCHIVE_KEY); } catch { return null; } }
 
