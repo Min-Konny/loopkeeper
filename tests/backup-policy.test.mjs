@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as E from '../src/engine.js';
-import {STORAGE_KEY,commitStoredGameEdit,decodeRecord,loadStoredGame,readBackups,replaceStoredGame,unreadableRecord,writeStoredGame} from '../src/save-storage.js';
+import {STORAGE_KEY,commitStoredGameEdit,decodeRecord,loadStoredGame,readBackups,replaceStoredGame,storedGameReadable,unreadableRecord,writeStoredGame} from '../src/save-storage.js';
 
 const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};};
 const start=1.8e12,hour=3600000,wood=raw=>decodeRecord(raw).run.resources.wood;
@@ -43,4 +43,18 @@ test('opening from a backup says so, and continuing from it keeps the broken ori
 test('without a readable backup nothing is offered to continue from',()=>{
   const st=storage();st.setItem(STORAGE_KEY,'{broken');const loaded=loadStoredGame(st);
   assert.equal(loaded.game,null);assert.ok(loaded.warning);assert.equal(loaded.backupAt,undefined);assert.equal(st.getItem(STORAGE_KEY),'{broken');
+});
+test('starting a life or an early raid keeps its own backup among setting changes',async()=>{
+  const {confirmStoredRun}=await import('../src/run-confirmation.js');const own={isOwner:()=>true};
+  const s=E.createGame(),st=storage();let live=commitStoredGameEdit(st,at(s,1),at(structuredClone(s),2),{now:start});
+  assert.equal(E.abandonRun(live).ok,true);live.run.resources.wood=33;
+  const begun=confirmStoredRun(st,live,{...own,now:start+1000});assert.equal(begun.ok,true,begun.reason);live=begun.state;
+  for(let i=0;i<3;i++)live=commitStoredGameEdit(st,live,structuredClone(live),{now:start+2000+i*1000});
+  assert.deepEqual(saved(st).slice(1),[33,1],'both the last setting change and the finished life stay');
+});
+test('a setting saved before choosing the backup already continues from it',()=>{
+  const s=E.createGame(),st=storage();writeStoredGame(st,at(s,1),{now:start});writeStoredGame(st,at(s,2),{now:start+hour});
+  st.setItem(STORAGE_KEY,'{broken');assert.equal(storedGameReadable(st),false);
+  const game=loadStoredGame(st).game;commitStoredGameEdit(st,game,structuredClone(game),{now:start+hour+1000});
+  assert.equal(storedGameReadable(st),true);assert.equal(unreadableRecord(st),'{broken');
 });

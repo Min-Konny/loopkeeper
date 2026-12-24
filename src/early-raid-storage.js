@@ -8,6 +8,6 @@ export function editStoredEarlyRaid(storage,current,token,{isOwner=()=>false,pau
   const next=structuredClone(current),result=requestEarlyRaid(next,token);if(!result.ok)return result;
   next.settings.paused=!!pausedAfter;
   if(!isOwner())return{ok:false,reason:'操作権が移ったため中止しました。'};
-  return{ok:true,state:commitStoredGameEdit(storage,current,next,{now})};
+  return{ok:true,state:commitStoredGameEdit(storage,current,next,{now,ownBackup:true})};
  }catch{return{ok:false,reason:'保存できなかったため、襲撃は始めていません。'};}
 }

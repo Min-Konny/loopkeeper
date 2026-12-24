@@ -135,6 +135,7 @@ import {
   readBackups,
   decodeRecord,
   unreadableRecord,
+  storedGameReadable,
   readResetBackup,
   resetStoredGame,
   replaceStoredGame,
@@ -332,6 +333,7 @@ function savedWorkNote(work) {
 }
 
 function loadGame() {
+  openedBackupAt = null;
   try {
     const loaded = loadStoredGame(localStorage);
     loadWarning = loaded.warning;
@@ -345,6 +347,8 @@ function loadGame() {
 }
 
 function saveGame(force = false, checkpoint = false) {
+  // A setting saved from the opened backup has already replaced the unreadable save.
+  if (choosingBackup() && session.owned && storedGameReadable(localStorage)) { loadWarning = ""; openedBackupAt = null; }
   if (!session.owned || (loadWarning && !force)) return;
   if(farmOfflinePending){const r=settleFarmOffline(localStorage,state,{isOwner:()=>session.owned});if(!r.ok){saveFailed=true;return;}state=r.state;farmOfflinePending=false;loadWarning='';refreshCatalog();}
   if(foundationPending){const r=migrateStoredFoundation(localStorage,state,{isOwner:()=>session.owned});if(!r.ok){saveFailed=true;return;}state=r.state;foundationPending=false;refreshCatalog();}
@@ -2010,7 +2014,7 @@ document.addEventListener("click", (event) => {
         if (!previous) throw Error("Missing backup");
         previous.settings.paused = true;
         writeStoredGame(localStorage, state, { checkpoint: true });
-        writeStoredGame(localStorage, previous);
+        writeStoredGame(localStorage, previous, { keepBackup: true });
         state = previous;
       } catch {
         toast(uiText('reset.restoreFailed'));

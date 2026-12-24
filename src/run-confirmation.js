@@ -5,6 +5,6 @@ export function confirmStoredRun(storage,current,{isOwner=()=>false,now=Date.now
  if(!isOwner())return {ok:false,reason:t('inheritance.notOwner')};
  const next=structuredClone(current),result=confirmRun(next,{earlyLoopPrototype,lateLoopPrototype,preparationBalancePrototype});if(!result.ok)return result;
  if(!isOwner())return {ok:false,reason:t('inheritance.ownerChanged')};
- try{return {ok:true,state:commitStoredGameEdit(storage,current,next,{now})};}
+ try{return {ok:true,state:commitStoredGameEdit(storage,current,next,{now,ownBackup:true})};}
  catch{return {ok:false,reason:t('inheritance.saveFailed')};}
 }

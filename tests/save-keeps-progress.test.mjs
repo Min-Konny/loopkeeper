@@ -79,3 +79,23 @@ test('loading a template never adds a second one-off reservation that a reload w
   const ids=x=>x.run.queue.map(q=>q.id);assert.deepEqual(ids(s),['reinforce_barricade','chop_wood','chop_wood']);
   assert.deepEqual(ids(E.parseSave(E.serializeGame(s))),ids(s));
 });
+test('an import that only fits without its backup is refused at every storage size',()=>{
+  const s=at(E.createGame(),5),next=at(E.createGame(),99);
+  next.run.log=Array.from({length:30},(_,i)=>({id:i+1,time:0,text:'x'.repeat(100)}));next.run.logSeq=30;
+  const probe=storage();writeStoredGame(probe,s,{now:start});let refused=0,done=0;
+  for(let quota=probe.used();quota<probe.used()*6;quota+=150){
+    const st=storage();writeStoredGame(st,s,{now:start});st.limit(quota);
+    try{replaceStoredGame(st,s,next,{now:start+5000});done++;}catch{refused++;assert.equal(wood(st.getItem(STORAGE_KEY)),5);continue;}
+    assert.ok(readBackups(st).some(b=>wood(b.record)===5),`quota ${quota}`);
+  }
+  assert.ok(refused&&done);
+});
+test('continuing from a backup makes room for the unreadable original, or changes nothing',()=>{
+  const s=E.createGame(),full=storage();for(let i=1;i<=6;i++)writeStoredGame(full,at(s,i),{now:start+i*61000});
+  const broken=full.getItem(STORAGE_KEY).slice(0,-30);
+  const st=storage();for(const [k,v] of full.map)st.map.set(k,v);st.map.set(STORAGE_KEY,broken);st.limit(st.used());
+  writeStoredGame(st,at(s,5),{now:start+9*61000});
+  assert.equal(wood(st.getItem(STORAGE_KEY)),5);assert.equal(st.getItem(STORAGE_KEY+'-unreadable'),broken);assert.ok(readBackups(st).length>0);
+  const none=storage();none.map.set(STORAGE_KEY,broken);none.limit(none.used());const before=new Map(none.map);
+  assert.throws(()=>writeStoredGame(none,at(s,5),{now:start+9*61000}));assert.deepEqual(none.map,before);
+});
