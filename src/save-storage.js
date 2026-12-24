@@ -68,11 +68,12 @@ function storeBackups(storage, entries, least) {
   }
   return -1;
 }
-export function writeStoredGame(storage, game, { now = Date.now(), checkpoint = false } = {}) {
+export function writeStoredGame(storage, game, { now = Date.now(), checkpoint = false, keepBackup = checkpoint } = {}) {
   const payload = serializeGame(game);
   if (!parseSave(payload)) throw new Error('Invalid game');
   const previous = storage.getItem(STORAGE_KEY);
   const originalBackups = storage.getItem(BACKUP_KEY);
+  const originalArchive = storage.getItem(ARCHIVE_KEY);
   let backups = readBackups(storage);
   // A clock that was set back must not hold up the next backup until it catches up.
   const age = backups.length ? now - backups[0].savedAt : Infinity;
@@ -84,16 +85,20 @@ export function writeStoredGame(storage, game, { now = Date.now(), checkpoint = 
     if (kept > 0) backups = entries.slice(0, kept);
     else if (checkpoint) throw new Error('Backup storage is full');
   }
-  // Explicit replacement preserves an unreadable original separately.
-  if (previous && !decodeRecord(previous)) storage.setItem(ARCHIVE_KEY, previous);
   const record = JSON.stringify({ storageVersion: 2, savedAt: now, payload });
-  try { storage.setItem(STORAGE_KEY, record); return; }
+  const save = () => {
+    // Explicit replacement preserves an unreadable original separately.
+    if (previous && !decodeRecord(previous)) storage.setItem(ARCHIVE_KEY, previous);
+    storage.setItem(STORAGE_KEY, record);
+  };
+  try { save(); return; }
   catch (error) {
     // The current progress matters more than older copies of it.
-    for (let count = backups.length - 1; count >= (checkpoint ? 1 : 0); count--) {
+    for (let count = backups.length - 1; count >= (keepBackup ? 1 : 0); count--) {
       if (storeBackups(storage, backups.slice(0, count), count) !== count) continue;
-      try { storage.setItem(STORAGE_KEY, record); return; } catch {}
+      try { save(); return; } catch {}
     }
+    try { if (originalArchive === null) storage.removeItem(ARCHIVE_KEY); else storage.setItem(ARCHIVE_KEY, originalArchive); } catch {}
     if (originalBackups !== null) try { storage.setItem(BACKUP_KEY, originalBackups); } catch {}
     throw error;
   }
@@ -109,7 +114,7 @@ export function replaceStoredGame(storage, current, replacement, { now = Date.no
   if (!next || !parseSave(serializeGame(current))) throw new Error('Invalid game');
   next.settings.paused = true;
   writeStoredGame(storage, current, { now, checkpoint: true });
-  writeStoredGame(storage, next, { now });
+  writeStoredGame(storage, next, { now, keepBackup: true });
   return next;
 }
 
@@ -120,6 +125,6 @@ export function commitStoredGameEdit(storage, current, replacement, { now = Date
   synchronizeFreeFeatures(next);
   if (!parseSave(serializeGame(next)) || !parseSave(serializeGame(current))) throw new Error('Invalid game');
   writeStoredGame(storage, current, { now, checkpoint: true });
-  writeStoredGame(storage, next, { now });
+  writeStoredGame(storage, next, { now, keepBackup: true });
   return next;
 }

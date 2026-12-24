@@ -1992,7 +1992,7 @@ document.addEventListener("click", (event) => {
         if (!previous) throw Error("Missing backup");
         previous.settings.paused = true;
         writeStoredGame(localStorage, state, { checkpoint: true });
-        writeStoredGame(localStorage, previous);
+        writeStoredGame(localStorage, previous, { keepBackup: true });
         state = previous;
       } catch {
         toast(uiText('reset.restoreFailed'));
