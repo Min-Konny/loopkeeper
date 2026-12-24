@@ -68,3 +68,14 @@ test('a version 1 save can finish its life and start the next one',()=>{
     assert.equal(next.meta.generation,5);assert.equal(next.meta.skills.logging.xp,500);assert.equal(next.run.status,'preparing');
   }
 });
+test('loading a template never adds a second one-off reservation that a reload would drop',()=>{
+  const s=E.parseSave(fs.readFileSync(new URL('./fixtures/campaign/martial-earned-boss.json',import.meta.url),'utf8'));
+  s.settings.paused=false;for(let i=0;i<1200&&s.run.status==='combat';i++)E.advanceTime(s,.25);assert.equal(E.startEndless(s).ok,true);
+  s.run.facilities.barricade=5;for(const id of ['wood','stone','ingot'])s.run.resources[id]=9999;s.run.queue=[];
+  assert.equal(E.enqueueGoal(s,'reinforce_barricade',1).ok,true);assert.equal(E.enqueueAction(s,'chop_wood',2).ok,true);
+  assert.equal(E.saveTemplate(s,'fence').ok,true);
+  const index=s.meta.templates.length-1;assert.equal(E.getTemplatePreview(s,index).items[0].status,'skip');
+  assert.equal(E.loadTemplate(s,index).added,1);
+  const ids=x=>x.run.queue.map(q=>q.id);assert.deepEqual(ids(s),['reinforce_barricade','chop_wood','chop_wood']);
+  assert.deepEqual(ids(E.parseSave(E.serializeGame(s))),ids(s));
+});

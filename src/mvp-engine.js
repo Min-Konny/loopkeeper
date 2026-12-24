@@ -1334,9 +1334,11 @@ export function saveTemplate(s, name) {
   });
   return ok();
 }
+// Work that can be reserved only once at a time, as in enqueueAction and when loading a save.
+const oneOff = d => !!(d?.equipment || d?.facility || d?.endlessFacility || d?.accessory || d?.expedition);
 export function getTemplatePreview(s, i) {
   const t = s.meta.templates[i];
-  const seen = new Set(s.run.queue.filter(q => defs.get(q.id)?.equipment || defs.get(q.id)?.facility).map(q => q.id));
+  const seen = new Set(s.run.queue.filter(q => oneOff(defs.get(q.id))).map(q => q.id));
   const items = (t?.goals || []).map(g => {
     const d = defs.get(g.id);
     const item = { ...g, name: d?.name || g.id, status: "ready", reason: "追加" };
@@ -1345,11 +1347,11 @@ export function getTemplatePreview(s, i) {
     const equipped = d?.equipment && s.run.equipment[d.slot];
     const completed = !paid && (d?.equipment && s.run.ownedEquipment?.includes(d.id) || (d?.facility ? (s.run.facilities[d.facility.id] || 0) >= d.level : equipped && !d.combat && !weaponById(equipped.id) && ["attack", "defense", "maxHp", "speed"].every(stat => (equipped[stat] || 0) >= (d.equipment[stat] || 0))));
     if (completed) return { ...item, status: "skip", reason: d.facility ? "建設済み" : "装備済み・上位装備あり" };
-    if ((d?.equipment || d?.facility) && seen.has(g.id)) return { ...item, status: "skip", reason: "予約済み" };
+    if (oneOff(d) && seen.has(g.id)) return { ...item, status: "skip", reason: "予約済み" };
     if (!isKnown(s, g.id)) return { ...item, status: "blocked", reason: "未解放" };
     const check = g.kind === "goal" ? resolveGoal(s, g.id) : canStartAction(s, g.id, true);
     if (!check.ok) return { ...item, status: "blocked", reason: check.reason };
-    if (d.equipment || d.facility) seen.add(g.id);
+    if (oneOff(d)) seen.add(g.id);
     return item;
   });
   const additions = items.filter(g => g.status === "ready");
@@ -1365,7 +1367,7 @@ export function loadTemplate(s, i) {
   delete s.run.manualRepeat;
   for (const g of additions) {
     const d = defs.get(g.id);
-    s.run.queue.push({ id: g.id, kind: g.kind, count: d?.equipment || d?.facility ? 1 : g.count, ...(g.until ? {until:{...g.until}} : {}), goalId: ++s.run.queueSeq });
+    s.run.queue.push({ id: g.id, kind: g.kind, count: oneOff(d) ? 1 : g.count, ...(g.until ? {until:{...g.until}} : {}), goalId: ++s.run.queueSeq });
   }
   return { ...ok(), added: additions.length };
 }
