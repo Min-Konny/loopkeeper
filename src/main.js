@@ -92,7 +92,7 @@ import { reportMarkup, enemyRoadmap, challengesMarkup, chapterPresentation, queu
 import { enqueueConditional } from './engine.js?v=0.6.140';
 import { tradeResource } from "./engine.js?v=0.6.140";
 import { changelogMarkup } from "./changelog.js?v=0.6.140";
-import { createBackgroundClock } from "./background-clock.js?v=0.6.140";
+import { createBackgroundClock } from "./background-clock.js?v=0.6.140-held1";
 import { updateSetupDialog } from "./setup-dialog.js?v=0.6.140";
 import { compareRun } from './visual-design.js?v=0.6.140';
 import { createRenderGuard } from './render-guard.js?v=0.6.140';
@@ -1951,6 +1951,7 @@ document.addEventListener("click", (event) => {
       if(!document.querySelector('#replay-reset-ack')?.checked)break;
       try {
         state = resetStoredGame(localStorage, state);
+        backgroundClock.forget();
       } catch {
         toast(uiText('reset.failed'));
         break;
@@ -1994,6 +1995,7 @@ document.addEventListener("click", (event) => {
         writeStoredGame(localStorage, state, { checkpoint: true });
         writeStoredGame(localStorage, previous);
         state = previous;
+        backgroundClock.forget();
       } catch {
         toast(uiText('reset.restoreFailed'));
         break;
@@ -2236,6 +2238,7 @@ function importSaveText(text) {
   }
   try {
     state = replaceStoredGame(localStorage, state, imported);
+    backgroundClock.forget();
   } catch {
     toast(uiText('save.importFailed'));
     return;
@@ -2414,12 +2417,15 @@ function frame(now) {
     blocked: foundationPending || !session.owned || temporaryDialogs.some(dialog => dialog.open) || state.settings.paused || !["preparing","combat"].includes(state.run.status),
   });
   lastTick = now;
+  const wasPaused = state.settings.paused;
   const presentationDue = !document.hidden && now - lastRender > 150;
   runFrameTasks([
     ['reward-baseline',()=>{if(!presentationFailed)rewardDisplay.bind(state,{owned:session.owned});}],
     ['advance', () => {
       if (session.owned && (!document.hidden || !state.settings.pauseWhenHidden) && !temporaryDialogs.some(dialog => dialog.open) && !state.settings.paused && state.run.status !== 'dead')
         withWorkCompletions(state, event => playCompletedWork(state, event, {owned:session.owned, live:backgroundClock.live}), () => advanceTime(state, elapsed));
+      // The game stopped by itself: time after that stop must not reach the next work.
+      if (!wasPaused && state.settings.paused || !['preparing','combat'].includes(state.run.status) || getAugmentStatus(state).offer.length) backgroundClock.forget();
     }],
     ['render', () => {
       if (presentationDue) {
@@ -2448,7 +2454,7 @@ const session = createSessionOwner({
   locks: navigator.locks,
   channel,
   onAcquire() {
-    state = loadGame();augmentSaveError="";pendingAugmentExclude=null;
+    backgroundClock.forget();state = loadGame();augmentSaveError="";pendingAugmentExclude=null;
     const offline=settleFarmOffline(localStorage,state,{isOwner:()=>session.owned});state=offline.state;farmOfflinePending=!offline.ok;if(!offline.ok){loadWarning=offline.reason;foundationPending=true;state.settings.paused=true;refreshCatalog();lastTick=performance.now();return;}
     const migration=migrateStoredFoundation(localStorage,state,{isOwner:()=>session.owned});
     state=migration.state;foundationPending=!migration.ok;if(!migration.ok)loadWarning=migration.reason;
